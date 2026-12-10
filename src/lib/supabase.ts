@@ -14,19 +14,42 @@ function toSubmittedApplication(row: Record<string, unknown>): SubmittedApplicat
   return { ...rest, ruleResults: rule_results } as SubmittedApplication;
 }
 
+// Last submission kept in memory so the officer decision still works
+// even if the database is unreachable.
+let lastSubmission: SubmittedApplication | null = null;
+
 export async function saveApplication(row: {
   reference: string;
   application: unknown;
   rule_results: unknown;
   status: SubmittedApplication['status'];
 }): Promise<SubmittedApplication> {
-  const { data, error } = await supabase
-    .from('mortgage_applications')
-    .insert(row)
-    .select()
-    .single();
-  if (error) throw error;
-  return toSubmittedApplication(data);
+  try {
+    const { data, error } = await supabase
+      .from('mortgage_applications')
+      .insert(row)
+      .select()
+      .single();
+    if (error) throw error;
+    lastSubmission = toSubmittedApplication(data);
+    return lastSubmission;
+  } catch {
+    // Fallback: if the database is unreachable (for example the free
+    // database paused after inactivity), still return the application so
+    // the outcome screen, officer review and report keep working.
+    lastSubmission = {
+      id: `local-${Date.now()}`,
+      reference: row.reference,
+      application: row.application,
+      ruleResults: row.rule_results,
+      status: row.status,
+      officer_name: null,
+      officer_note: null,
+      decided_at: null,
+      created_at: new Date().toISOString(),
+    } as SubmittedApplication;
+    return lastSubmission;
+  }
 }
 
 export async function saveOfficerDecision(
@@ -38,12 +61,23 @@ export async function saveOfficerDecision(
     decided_at: string;
   }
 ): Promise<SubmittedApplication> {
-  const { data, error } = await supabase
-    .from('mortgage_applications')
-    .update(update)
-    .eq('id', id)
-    .select()
-    .single();
-  if (error) throw error;
-  return toSubmittedApplication(data);
+  try {
+    const { data, error } = await supabase
+      .from('mortgage_applications')
+      .update(update)
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw error;
+    lastSubmission = toSubmittedApplication(data);
+    return lastSubmission;
+  } catch {
+    // Same fallback as saveApplication: apply the officer decision to the
+    // in-memory copy so the final outcome still shows.
+    if (lastSubmission) {
+      lastSubmission = { ...lastSubmission, ...update };
+      return lastSubmission;
+    }
+    throw new Error('Could not save the officer decision.');
+  }
 }

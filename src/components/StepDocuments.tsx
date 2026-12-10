@@ -49,6 +49,8 @@ export default function StepDocuments({ value, onChange }: Props) {
 
       {ORDER.map((key) => {
         const fileName = value[key];
+        // 'Skipped' is a marker for a skipped document, not an uploaded file.
+        const isSkipped = fileName === 'Skipped';
         const inputId = `doc-${key}`;
         return (
           <div
@@ -79,8 +81,12 @@ export default function StepDocuments({ value, onChange }: Props) {
                     {DOCUMENT_LABELS[key]}
                   </p>
                   {fileName ? (
-                    <p className="truncate text-xs text-sage-700 font-medium">
-                      {fileName}
+                    <p
+                      className={`truncate text-xs font-medium ${
+                        isSkipped ? 'text-amber-700' : 'text-sage-700'
+                      }`}
+                    >
+                      {isSkipped ? 'Skipped' : fileName}
                     </p>
                   ) : (
                     <p className="text-xs text-stone-400">No file selected</p>
@@ -91,9 +97,15 @@ export default function StepDocuments({ value, onChange }: Props) {
               <div className="flex items-center gap-2 shrink-0">
                 {fileName ? (
                   <>
-                    <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-sage-700">
-                      <CheckCircle2 className="h-4 w-4" /> Uploaded
-                    </span>
+                    {isSkipped ? (
+                      <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-amber-700">
+                        Skipped
+                      </span>
+                    ) : (
+                      <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-sage-700">
+                        <CheckCircle2 className="h-4 w-4" /> Uploaded
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => clearFile(key)}
